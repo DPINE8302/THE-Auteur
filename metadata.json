@@ -1,0 +1,7 @@
+{
+  "name": "Auteur.ai",
+  "description": "Your AI Co-Director. From Synapse to Cinema using Gemini and Living Context.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
