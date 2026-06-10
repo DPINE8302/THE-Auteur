@@ -11,6 +11,7 @@ interface ScriptEditorProps {
   onExportPDF: (scope: 'scene' | 'project') => void;
   isFocusMode: boolean;
   onToggleFocusMode: () => void;
+  onRequireApiKey: () => boolean;
 }
 
 export const ScriptEditor: React.FC<ScriptEditorProps> = ({
@@ -20,7 +21,8 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
   onSaveProject,
   onExportPDF,
   isFocusMode,
-  onToggleFocusMode
+  onToggleFocusMode,
+  onRequireApiKey
 }) => {
   const [improvLoading, setImprovLoading] = useState(false);
   const [improvOptions, setImprovOptions] = useState<string[]>([]);
@@ -50,6 +52,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
   }, []);
 
   const handleImprov = async () => {
+    if (!onRequireApiKey()) return;
     if (!selectionRange) return;
     const text = scene.content.substring(selectionRange.start, selectionRange.end);
     if (!text.trim()) return;
@@ -72,10 +75,14 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = ({
   };
 
   const handleProofread = async () => {
+    if (!onRequireApiKey()) return;
     setIsProofreading(true);
-    const correctedContent = await proofreadScript(scene.content, 'scene');
-    onUpdate(correctedContent);
-    setIsProofreading(false);
+    try {
+      const correctedContent = await proofreadScript(scene.content, 'scene');
+      onUpdate(correctedContent);
+    } finally {
+      setIsProofreading(false);
+    }
   };
 
   return (

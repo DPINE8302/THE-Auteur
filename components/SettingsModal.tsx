@@ -26,6 +26,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
     }
   };
 
+  const handleClear = () => {
+    localStorage.removeItem('auteur_api_key');
+    setApiKey('');
+    setSaved(false);
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -76,13 +82,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
              </p>
           </div>
 
-          <button 
-            onClick={handleSave}
-            className={`w-full py-3 rounded-lg text-xs font-bold uppercase tracking-widest transition flex items-center justify-center gap-2
-              ${saved ? 'bg-green-500 text-black' : 'bg-white text-black hover:bg-gray-200'}`}
-          >
-            {saved ? <><Check size={14}/> Saved</> : 'Save Configuration'}
-          </button>
+          <div className="flex gap-3">
+            <button
+              onClick={handleClear}
+              disabled={!apiKey.trim()}
+              className="px-4 py-3 rounded-lg text-xs font-bold uppercase tracking-widest text-white/45 hover:text-white border border-white/10 hover:border-white/20 transition disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              Clear
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={!apiKey.trim()}
+              className={`flex-1 py-3 rounded-lg text-xs font-bold uppercase tracking-widest transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed
+                ${saved ? 'bg-green-500 text-black' : 'bg-white text-black hover:bg-gray-200'}`}
+            >
+              {saved ? <><Check size={14}/> Saved</> : 'Save Configuration'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

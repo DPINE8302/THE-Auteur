@@ -10,6 +10,7 @@ interface LandingPageProps {
   onOpenFile: (file: File) => void;
   isGenerating: boolean;
   onOpenSettings: () => void;
+  onOpenSampleProject: () => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -18,10 +19,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onLoadProject,
   onOpenFile,
   isGenerating,
-  onOpenSettings
+  onOpenSettings,
+  onOpenSampleProject
 }) => {
   const [concept, setConcept] = useState('');
-  const [selectedModel, setSelectedModel] = useState('gemini-2.5-flash');
+  const [selectedModel, setSelectedModel] = useState('gemini-3.5-flash');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -126,8 +128,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onChange={(e) => setSelectedModel(e.target.value)}
                   className="bg-white/5 text-xs text-white/60 border border-white/5 rounded px-2 py-1.5 focus:outline-none hover:bg-white/10 transition cursor-pointer"
                 >
-                  <option value="gemini-2.5-flash">FLASH 2.5</option>
-                  <option value="gemini-3-pro-preview">PRO 3.0 (High Thinking)</option>
+                  <option value="gemini-3.5-flash">FLASH 3.5</option>
+                  <option value="gemini-3.1-pro-preview">PRO 3.1 (Deep Reasoning)</option>
+                  <option value="gemini-3.1-flash-lite">FLASH-LITE 3.1</option>
                 </select>
                 <button
                   onClick={() => concept.trim() && onCreateProject(concept, selectedModel)}
@@ -138,6 +141,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </button>
               </div>
             </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-white/35">
+            <button
+              onClick={onOpenSampleProject}
+              className="text-white/55 hover:text-white transition underline decoration-white/20 underline-offset-4"
+            >
+              Explore sample project
+            </button>
+            <span className="hidden sm:inline">/</span>
+            <button
+              onClick={() => onCreateProject('', selectedModel)}
+              className="text-white/55 hover:text-white transition underline decoration-white/20 underline-offset-4"
+            >
+              Start blank script
+            </button>
+            <span className="text-white/25">No API key needed for either.</span>
           </div>
         </div>
 
@@ -193,6 +212,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </div>
             ))}
+
+            {savedProjects.length === 0 && (
+              <button
+                onClick={onOpenSampleProject}
+                className="flex-shrink-0 w-64 aspect-[2/3] rounded-xl border border-white/10 bg-white/[0.03] p-6 text-left hover:bg-white/[0.06] hover:border-white/20 transition"
+              >
+                <div className="h-full flex flex-col justify-between">
+                  <div className="w-10 h-10 bg-white/10 rounded-full flex items-center justify-center text-white/60">
+                    <Play size={16} fill="currentColor" />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-black text-white leading-tight mb-3 uppercase tracking-tight">Sample Draft</h3>
+                    <p className="text-xs text-white/50 leading-relaxed font-light">
+                      Open a ready-made thriller project and explore the workspace before connecting Gemini.
+                    </p>
+                  </div>
+                </div>
+              </button>
+            )}
           </div>
         </div>
 

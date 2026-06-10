@@ -1,8 +1,8 @@
 # Auteur.ai - The AI Co-Director
 
-Auteur.ai is an intelligent filmmaking companion that bridges the gap between synapse and cinema. Powered by Google's Gemini 2.5 and 3.0 models, it assists filmmakers in writing scripts, visualizing shots, managing production metadata, and analyzing narrative structure in a unified, cinematic interface.
+Auteur.ai is an intelligent filmmaking companion that bridges the gap between synapse and cinema. Powered by Google's Gemini 3 model family, it assists filmmakers in writing scripts, visualizing shots, managing production metadata, and analyzing narrative structure in a unified, cinematic interface.
 
-## 🌟 Key Features
+## Key Features
 
 ### 1. **Intelligent Scriptwriting**
    - **AI Co-Director**: A context-aware chat assistant that understands your characters, plot, and tone.
@@ -21,24 +21,30 @@ Auteur.ai is an intelligent filmmaking companion that bridges the gap between sy
    - **Timeline Editor**: Drag-and-drop scenes to restructure your narrative flow.
    - **Chronological Map**: Visualize non-linear storytelling by plotting Movie Time vs. Chronological Time.
    - **Local Persistence**: Projects are saved to your browser's local storage, with option to export `.auteur.json` files.
+   - **No-Key Exploration**: Open a sample project or start a blank script before connecting Gemini.
 
 ### 4. **Advanced Editing Tools**
    - **Focus Mode**: Distraction-free writing environment that hides all UI elements.
    - **PDF Export**: Export individual scenes or entire scripts to professionally formatted PDFs with title pages.
    - **Scene-Specific AI Tools**: Oracle can now update any scene by index, not just the active one.
 
-## 🛠️ Setup & Configuration
+## Setup & Configuration
 
 ### Prerequisites
-- A **Google Gemini API Key** (Free tier available at [Google AI Studio](https://aistudio.google.com/app/apikey)).
+- Node.js 20+
+- Optional: a Google Gemini API key for AI generation. Free tier keys are available at [Google AI Studio](https://aistudio.google.com/app/apikey).
 
 ### Getting Started
-1. Launch the application.
-2. Click the **Settings (Gear Icon)** in the top right corner.
-3. Paste your Gemini API Key.
-4. Enter a concept in the landing page input (e.g., "A cyberpunk noir about a robot detective") and hit Enter.
+```bash
+npm install
+npm run dev
+```
 
-## 🎥 Usage Tips
+Then open the local Vite URL shown in your terminal.
+
+You can explore the sample project or start a blank script without an API key. Add a Gemini key from Settings when you want AI project generation, chat rewrites, proofreading, beat sheets, storyboards, or cast portraits.
+
+## Usage Tips
 
 - **View Modes**: Use the switcher at the top to navigate between:
   - **Scene**: Edit individual scenes with full AI assistance
@@ -47,20 +53,31 @@ Auteur.ai is an intelligent filmmaking companion that bridges the gap between sy
   - **Map**: Analyze non-linear storytelling with the chronological timeline
 - **Context Awareness**: The Chat Assistant knows which scene you are currently editing. You can say "Rewrite this scene to be more intense" without copying the text.
 - **Proofread**: Click the purple wand icon to instantly fix typos, grammar, and formatting issues in your script.
+- **Beat Sheets**: Use the scene panel's structure generator to replace the scene list with a new AI-generated sequence.
+- **Casting**: Use the Cast tab to manage characters and generate portrait references.
 - **Models**:
-    - **Flash 2.5**: Fast, efficient, good for structure and dialogue.
-    - **Pro 3.0**: Deep reasoning, complex logic (requires appropriate API permissions).
-    - **Flash Image**: Used automatically for all visual generation tasks to ensure stability.
+    - **Gemini 3.5 Flash**: Fast, production-friendly default for structure, chat, dialogue, and proofreading.
+    - **Gemini 3.1 Pro Preview**: Deep reasoning for complex story logic and high-thinking work (requires appropriate API permissions).
+    - **Gemini 3.1 Flash-Lite**: Lower-cost option for lightweight drafting and high-volume workflows.
+    - **Gemini 3.1 Flash Image**: Used automatically for storyboard frames and character portraits.
 
-## 🔧 Technical Stack
+## Technical Stack
 - **Frontend**: React 19, Tailwind CSS
 - **AI**: Google GenAI SDK (`@google/genai`)
 - **Icons**: Lucide React
-- **PDF Export**: jsPDF with custom screenplay formatting
+- **PDF Export**: Browser print/PDF flow with screenplay formatting
 - **Deployment**: Static SPA (Single Page Application)
+- **Repository Hygiene**: Dependencies are installed from `package-lock.json`; `node_modules` and build output are ignored.
 
-## 📝 Version
-Current Version: **0.1.20**
+## Quality Commands
+
+```bash
+npm run typecheck
+npm run build
+```
+
+## Version
+Current Version: **0.2.0**
 
 ---
 *Directed by You. Co-Directed by AI.*

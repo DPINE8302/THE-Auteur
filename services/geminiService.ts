@@ -9,10 +9,54 @@ const getAI = (): GoogleGenAI | null => {
 };
 
 // Strict Model Definitions
-const TEXT_MODEL_FAST = 'gemini-2.5-flash';
-const MODEL_VISION = 'gemini-2.5-flash-image';
+const TEXT_MODEL_FAST = 'gemini-3.5-flash';
+const MODEL_VISION = 'gemini-3.1-flash-image';
 
 // --- Helpers ---
+
+const getFriendlyError = (error: any): string => {
+  const message = String(error?.message || error || 'Unknown error');
+  const retryMatch = message.match(/retry in ([\d.]+)s/i);
+
+  if (retryMatch) {
+    return `Rate limit exceeded. Please wait ${Math.ceil(parseFloat(retryMatch[1]))} seconds.`;
+  }
+
+  if (message.includes('API key') || message.includes('API_KEY_INVALID') || message.includes('401')) {
+    return 'Gemini rejected the API key. Check Settings and paste a valid key.';
+  }
+
+  if (message.includes('403')) {
+    return 'This Gemini key does not have access to the selected model. Try Gemini 3.5 Flash or check Google AI Studio permissions.';
+  }
+
+  if (message.includes('404')) {
+    return 'The selected Gemini model is unavailable for this key. Try Gemini 3.5 Flash.';
+  }
+
+  if (message.includes('503') || message.includes('overloaded')) {
+    return 'Gemini is overloaded right now. Try again in a moment.';
+  }
+
+  return message;
+};
+
+const createLinearTimeline = (scenes: Scene[]): TimelineNode[] => {
+  return scenes.map((scene, index) => ({
+    sceneId: scene.id,
+    sceneHeader: scene.header,
+    movieTimeIndex: index + 1,
+    chronologicalOrder: index + 1,
+    description: scene.content
+      .replace(scene.header, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split('.')
+      .filter(Boolean)[0]
+      ?.slice(0, 90) || scene.header,
+    isFlashback: false
+  }));
+};
 
 const cleanJson = (text: string): string => {
   if (!text) return '{}';
@@ -345,7 +389,7 @@ TOOLS AVAILABLE:
       console.log("Falling back to Flash model due to API error on Pro...");
       return generateOracleResponse(history, userInput, context, TEXT_MODEL_FAST, persona);
     }
-    return { text: "I encountered a creative block. Please try again.", error: error.message };
+    return { text: "I encountered a creative block. Please try again.", error: getFriendlyError(error) };
   }
 };
 
@@ -379,16 +423,10 @@ export const generateStoryboardImage = async (
     console.error("Storyboard Gen Error Details:", error);
 
     // Extract retry delay if present
-    const msg = error.message || '';
-    const retryMatch = msg.match(/retry in ([\d\.]+)s/);
-    if (retryMatch) {
-      throw new Error(`Rate limit exceeded. Please wait ${Math.ceil(parseFloat(retryMatch[1]))} seconds.`);
-    }
-
     if (error.response) {
       console.error("API Response Error:", error.response);
     }
-    throw error;
+    throw new Error(getFriendlyError(error));
   }
 };
 
@@ -421,13 +459,7 @@ export const generateCharacterPortrait = async (
   } catch (error: any) {
     console.error("Character Gen Error Details:", error);
 
-    const msg = error.message || '';
-    const retryMatch = msg.match(/retry in ([\d\.]+)s/);
-    if (retryMatch) {
-      throw new Error(`Rate limit exceeded. Please wait ${Math.ceil(parseFloat(retryMatch[1]))} seconds.`);
-    }
-
-    throw error;
+    throw new Error(getFriendlyError(error));
   }
 };
 
@@ -668,9 +700,9 @@ export const generateChronologicalAnalysis = async (
   modelId: string = TEXT_MODEL_FAST
 ): Promise<TimelineNode[]> => {
   const ai = getAI();
-  if (!ai) return [];
-
   if (scenes.length === 0) return [];
+
+  if (!ai) return createLinearTimeline(scenes);
 
   // Prepare scene summaries to save tokens
   const sceneSummaries = scenes.map((s, i) => ({
@@ -736,7 +768,7 @@ export const generateChronologicalAnalysis = async (
 
   } catch (e) {
     console.error("Chronological Analysis Error", e);
-    return [];
+    return createLinearTimeline(scenes);
   }
 };
 

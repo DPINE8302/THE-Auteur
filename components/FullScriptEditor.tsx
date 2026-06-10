@@ -8,14 +8,16 @@ interface FullScriptEditorProps {
     onUpdateScene: (sceneId: string, newContent: string) => void;
     onSaveProject: () => void;
     onExportPDF: (scope: 'scene' | 'project') => void;
+    onRequireApiKey: () => boolean;
 }
 
 interface AutoResizeTextareaProps {
     scene: Scene;
+    sceneNumber: number;
     onUpdate: (id: string, content: string) => void;
 }
 
-const AutoResizeTextarea: React.FC<AutoResizeTextareaProps> = ({ scene, onUpdate }) => {
+const AutoResizeTextarea: React.FC<AutoResizeTextareaProps> = ({ scene, sceneNumber, onUpdate }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     useEffect(() => {
@@ -28,7 +30,7 @@ const AutoResizeTextarea: React.FC<AutoResizeTextareaProps> = ({ scene, onUpdate
     return (
         <div className="mb-20 relative group">
             <div className="absolute -left-16 top-0 text-xs text-white/20 font-mono select-none group-hover:text-white/50 transition">
-                SCENE {scene.act}
+                SCENE {sceneNumber}
             </div>
             <textarea
                 ref={textareaRef}
@@ -46,18 +48,23 @@ export const FullScriptEditor: React.FC<FullScriptEditorProps> = ({
     scenes,
     onUpdateScene,
     onSaveProject,
-    onExportPDF
+    onExportPDF,
+    onRequireApiKey
 }) => {
     const [showExportMenu, setShowExportMenu] = useState(false);
     const [isProofreading, setIsProofreading] = useState(false);
 
     const handleProofreadAll = async () => {
+        if (!onRequireApiKey()) return;
         setIsProofreading(true);
-        for (const scene of scenes) {
-            const correctedContent = await proofreadScript(scene.content, 'project');
-            onUpdateScene(scene.id, correctedContent);
+        try {
+            for (const scene of scenes) {
+                const correctedContent = await proofreadScript(scene.content, 'project');
+                onUpdateScene(scene.id, correctedContent);
+            }
+        } finally {
+            setIsProofreading(false);
         }
-        setIsProofreading(false);
     };
 
     return (
@@ -123,8 +130,8 @@ export const FullScriptEditor: React.FC<FullScriptEditorProps> = ({
                             <p className="font-script text-sm text-gray-500">Scroll to edit any scene</p>
                         </div>
 
-                        {scenes.map(scene => (
-                            <AutoResizeTextarea key={scene.id} scene={scene} onUpdate={onUpdateScene} />
+                        {scenes.map((scene, index) => (
+                            <AutoResizeTextarea key={scene.id} scene={scene} sceneNumber={index + 1} onUpdate={onUpdateScene} />
                         ))}
 
                         <div className="mt-12 pt-12 border-t border-black/10 text-center text-gray-400 font-script text-sm">

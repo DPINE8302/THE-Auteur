@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import {
   ProjectState,
   ViewMode,
@@ -12,17 +12,25 @@ import {
 } from './types';
 import { NavPanel } from './components/NavPanel';
 import { ScriptEditor } from './components/ScriptEditor';
-import { FullScriptEditor } from './components/FullScriptEditor';
-import { StoryboardPanel } from './components/StoryboardPanel';
-import { OracleChat } from './components/OracleChat';
 import { LandingPage } from './components/LandingPage';
-import { Timeline } from './components/Timeline';
 import { SettingsModal } from './components/SettingsModal';
 import { ProjectSettingsModal } from './components/ProjectSettingsModal';
-
-import { ChronologicalMap } from './components/ChronologicalMap';
+import { BeatSheetModal } from './components/BeatSheetModal';
 import { generateOracleResponse, generateStoryboardImage, generateBeatSheet, generateFullProject, generateCharacterPortrait } from './services/geminiService';
 import { PanelLeft, PanelRight, Clock } from 'lucide-react';
+import { createBlankProject, createDemoProject, createSavedProject } from './utils/projectFactory';
+
+const FullScriptEditor = lazy(() => import('./components/FullScriptEditor').then(module => ({ default: module.FullScriptEditor })));
+const StoryboardPanel = lazy(() => import('./components/StoryboardPanel').then(module => ({ default: module.StoryboardPanel })));
+const OracleChat = lazy(() => import('./components/OracleChat').then(module => ({ default: module.OracleChat })));
+const Timeline = lazy(() => import('./components/Timeline').then(module => ({ default: module.Timeline })));
+const ChronologicalMap = lazy(() => import('./components/ChronologicalMap').then(module => ({ default: module.ChronologicalMap })));
+
+const LoadingPanel: React.FC = () => (
+  <div className="w-full h-full bg-cinema-900 flex items-center justify-center text-white/40 text-[10px] font-bold uppercase tracking-[0.25em]">
+    Loading workspace...
+  </div>
+);
 
 const App: React.FC = () => {
   // View State
@@ -33,12 +41,13 @@ const App: React.FC = () => {
   const [isOracleOpen, setIsOracleOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isProjectSettingsOpen, setIsProjectSettingsOpen] = useState(false);
+  const [isBeatSheetOpen, setIsBeatSheetOpen] = useState(false);
 
   // Project Data State
   const [project, setProject] = useState<ProjectState | null>(null);
   const [savedProjects, setSavedProjects] = useState<SavedProject[]>([]);
   const [activeSceneId, setActiveSceneId] = useState<string>('');
-  const [preferredModel, setPreferredModel] = useState<string>('gemini-2.5-flash');
+  const [preferredModel, setPreferredModel] = useState<string>('gemini-3.5-flash');
 
   // Workspace UI State
   const [viewMode, setViewMode] = useState<ViewMode>(ViewMode.SCRIPT);
@@ -60,16 +69,7 @@ const App: React.FC = () => {
 
   // --- Persistence ---
 
-  // 1. Check for API Key on mount
-  useEffect(() => {
-    const key = localStorage.getItem('auteur_api_key');
-    if (!key) {
-      // Small delay to allow animation
-      setTimeout(() => setIsSettingsOpen(true), 500);
-    }
-  }, []);
-
-  // 2. Load Recents Metadata
+  // 1. Load Recents Metadata
   useEffect(() => {
     const storedRecents = localStorage.getItem('auteur_recents');
     if (storedRecents) {
@@ -84,20 +84,37 @@ const App: React.FC = () => {
     }
   }, []);
 
-  // 3. Save Recents Metadata
+  // 2. Save Recents Metadata
   useEffect(() => {
     localStorage.setItem('auteur_recents', JSON.stringify(savedProjects));
   }, [savedProjects]);
 
-  // 4. Auto-Save Active Project Content to LocalStorage (Enhanced)
+  // 3. Auto-Save Active Project Content to LocalStorage
   useEffect(() => {
     if (project) {
-      // Save as the "active" project (for quick resume)
-      localStorage.setItem('auteur_active_project', JSON.stringify(project));
-
-      // ALSO save to a unique slot so we can switch back to it later
-      localStorage.setItem(`auteur_project_${project.id}`, JSON.stringify(project));
+      try {
+        localStorage.setItem('auteur_active_project', JSON.stringify(project));
+        localStorage.setItem(`auteur_project_${project.id}`, JSON.stringify(project));
+      } catch (e) {
+        console.error("Failed to auto-save project", e);
+        addSystemMessage("Auto-save could not write to local storage. Export a copy to keep your latest changes.", true);
+      }
     }
+  }, [project]);
+
+  // 4. Keep the recent draft metadata aligned with the active project.
+  useEffect(() => {
+    if (!project) return;
+
+    const timeout = window.setTimeout(() => {
+      const savedItem = createSavedProject(project, Date.now());
+      setSavedProjects(prev => {
+        const filtered = prev.filter(p => p.id !== savedItem.id);
+        return [savedItem, ...filtered].slice(0, 12);
+      });
+    }, 600);
+
+    return () => window.clearTimeout(timeout);
   }, [project]);
 
   // --- Helper: Add System Message ---
@@ -121,17 +138,11 @@ const App: React.FC = () => {
     setProject(updatedProject);
 
     // Update the recents list
-    const savedItem: SavedProject = {
-      id: updatedProject.id,
-      title: updatedProject.title,
-      logline: updatedProject.logline,
-      genre: updatedProject.genre,
-      lastModified: now
-    };
+    const savedItem = createSavedProject(updatedProject, now);
 
     setSavedProjects(prev => {
       const filtered = prev.filter(p => p.id !== savedItem.id);
-      return [savedItem, ...filtered];
+      return [savedItem, ...filtered].slice(0, 12);
     });
 
     // Trigger Download
@@ -259,16 +270,10 @@ const App: React.FC = () => {
           if (loadedProject.preferredModel) setPreferredModel(loadedProject.preferredModel);
 
           // Add to recents on import
-          const savedItem: SavedProject = {
-            id: loadedProject.id,
-            title: loadedProject.title,
-            logline: loadedProject.logline,
-            genre: loadedProject.genre,
-            lastModified: loadedProject.lastModified || Date.now()
-          };
+          const savedItem = createSavedProject(loadedProject, loadedProject.lastModified || Date.now());
           setSavedProjects(prev => {
             const filtered = prev.filter(p => p.id !== savedItem.id);
-            return [savedItem, ...filtered];
+            return [savedItem, ...filtered].slice(0, 12);
           });
 
           setCurrentView('WORKSPACE');
@@ -303,29 +308,10 @@ const App: React.FC = () => {
   const handleCreateProject = async (concept: string, model: string) => {
     // If concept is empty, create a BLANK project instantly (no API needed for blank)
     if (!concept || concept.trim() === '') {
-      const blankProject: ProjectState = {
-        id: `proj_${Date.now()}`,
-        title: 'Untitled Project',
-        logline: 'Logline pending...',
-        genre: 'Drama',
-        directorPersona: 'Standard',
-        visualStyle: 'Cinematic',
-        targetDuration: 'Feature Film',
-        characters: [],
-        scenes: [{
-          id: `s_${Date.now()}`,
-          act: 1,
-          header: 'INT. SCENE 1 - DAY',
-          content: 'INT. SCENE 1 - DAY\n\n',
-          frames: [],
-          estimatedDuration: 60,
-          intensity: 'low'
-        }],
-        lastModified: Date.now(),
-        preferredModel: model
-      };
+      const blankProject = createBlankProject(model);
       setProject(blankProject);
       setActiveSceneId(blankProject.scenes[0].id);
+      setSavedProjects(prev => [createSavedProject(blankProject), ...prev.filter(p => p.id !== blankProject.id)].slice(0, 12));
       setCurrentView('WORKSPACE');
       setMessages([{
         id: 'init',
@@ -348,15 +334,9 @@ const App: React.FC = () => {
         setProject(newProject);
         setActiveSceneId(newProject.scenes[0]?.id || '');
 
-        const savedItem: SavedProject = {
-          id: newProject.id,
-          title: newProject.title,
-          logline: newProject.logline,
-          genre: newProject.genre,
-          lastModified: Date.now()
-        };
+        const savedItem = createSavedProject(newProject, Date.now());
         // Add new project to top of list
-        setSavedProjects(prev => [savedItem, ...prev]);
+        setSavedProjects(prev => [savedItem, ...prev.filter(p => p.id !== savedItem.id)].slice(0, 12));
 
         setMessages([{
           id: 'init',
@@ -410,6 +390,21 @@ const App: React.FC = () => {
       : "Project data not found.";
 
     alert(`${msg}\n\nData for this project is missing from local storage. Please use 'OPEN LOCAL' if you have the file.`);
+  };
+
+  const handleOpenDemoProject = () => {
+    const demoProject = createDemoProject();
+    setProject(demoProject);
+    setActiveSceneId(demoProject.scenes[0]?.id || '');
+    setPreferredModel(demoProject.preferredModel || 'gemini-3.5-flash');
+    setSavedProjects(prev => [createSavedProject(demoProject), ...prev.filter(p => p.id !== demoProject.id)].slice(0, 12));
+    setMessages([{
+      id: 'demo_init',
+      sender: MessageSender.AI,
+      text: `Loaded **${demoProject.title}**. Explore the script, cast, timeline, and storyboard workspace without needing an API key.`,
+      timestamp: Date.now()
+    }]);
+    setCurrentView('WORKSPACE');
   };
 
   const handleExitProject = () => {
@@ -678,11 +673,19 @@ const App: React.FC = () => {
           })
         }) : null);
       } else {
+        setProject(prev => prev ? ({
+          ...prev,
+          scenes: prev.scenes.map(s => s.id === activeSceneId ? { ...s, frames: s.frames.filter(f => f.id !== tempId) } : s)
+        }) : null);
         addSystemMessage("Visual generation returned no data.", true);
       }
     } catch (e: any) {
       console.error("Visual Gen Error:", e);
       const msg = e.message || "Visual generation failed.";
+      setProject(prev => prev ? ({
+        ...prev,
+        scenes: prev.scenes.map(s => s.id === activeSceneId ? { ...s, frames: s.frames.filter(f => f.id !== tempId) } : s)
+      }) : null);
       addSystemMessage(`Error: ${msg}`, true);
     } finally {
       setIsImageGenerating(false);
@@ -712,13 +715,14 @@ const App: React.FC = () => {
     setActiveSceneId(newScene.id);
   };
 
-  const handleGenerateStructure = async () => {
+  const handleOpenBeatSheet = () => {
     if (!project) return;
     if (!checkApiKey()) return;
+    setIsBeatSheetOpen(true);
+  };
 
-    const premise = prompt("Enter a premise for the structure generation:", project.logline);
-    if (!premise) return;
-
+  const handleGenerateStructure = async (premise: string) => {
+    if (!project) return;
     setIsGeneratingStructure(true);
     try {
       const newScenes = await generateBeatSheet(premise, preferredModel);
@@ -729,6 +733,9 @@ const App: React.FC = () => {
           scenes: newScenes
         }) : null);
         setActiveSceneId(newScenes[0].id);
+        setViewMode(ViewMode.SCRIPT);
+        setIsBeatSheetOpen(false);
+        addSystemMessage(`Generated ${newScenes.length} structured scenes from the new premise.`);
       } else {
         addSystemMessage("Beat sheet generation failed to produce scenes.", true);
       }
@@ -764,6 +771,7 @@ const App: React.FC = () => {
           onOpenFile={handleOpenFile}
           isGenerating={isProjectInitializing}
           onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenSampleProject={handleOpenDemoProject}
         />
         <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
       </>
@@ -785,6 +793,16 @@ const App: React.FC = () => {
         />
       )}
 
+      {project && (
+        <BeatSheetModal
+          isOpen={isBeatSheetOpen}
+          initialPremise={project.logline}
+          isGenerating={isGeneratingStructure}
+          onClose={() => setIsBeatSheetOpen(false)}
+          onGenerate={handleGenerateStructure}
+        />
+      )}
+
       {/* Atmospheric Background */}
       <div className="absolute inset-0 bg-cinema-gradient z-0 fixed"></div>
       <div className="absolute top-[-20%] left-[-10%] w-[1000px] h-[1000px] bg-blue-900/5 blur-[150px] rounded-full pointer-events-none mix-blend-screen fixed"></div>
@@ -802,7 +820,7 @@ const App: React.FC = () => {
                 onSelectScene={setActiveSceneId}
                 onAddScene={handleAddScene}
                 onDeleteScene={handleDeleteScene}
-                onGenerateStructure={handleGenerateStructure}
+                onGenerateStructure={handleOpenBeatSheet}
                 onClose={() => setIsNavOpen(false)}
                 onExitProject={handleExitProject}
                 onAddCharacter={handleAddCharacter}
@@ -853,45 +871,49 @@ const App: React.FC = () => {
 
             {activeScene ? (
               <div className={`flex-1 overflow-hidden shadow-2xl border border-white/5 relative animate-fade-in ${isFocusMode ? 'rounded-none border-none' : 'rounded-2xl'}`}>
-                {viewMode === ViewMode.SCRIPT ? (
-                  <ScriptEditor
-                    scene={activeScene}
-                    onUpdate={handleScriptUpdate}
-                    onGenerateVisual={handleGenerateVisual}
-                    onSaveProject={handleSaveToFile}
-                    onExportPDF={handleExportPDF}
-                    isFocusMode={isFocusMode}
-                    onToggleFocusMode={() => setIsFocusMode(!isFocusMode)}
-                  />
-                ) : viewMode === ViewMode.FULL_SCRIPT ? (
-                  <FullScriptEditor
-                    scenes={project.scenes}
-                    onUpdateScene={(sceneId, content) => {
-                      setProject(prev => prev ? ({
-                        ...prev,
-                        scenes: prev.scenes.map(s => s.id === sceneId ? { ...s, content } : s)
-                      }) : null);
-                    }}
-                    onSaveProject={handleSaveToFile}
-                    onExportPDF={handleExportPDF}
-                  />
-                ) : viewMode === ViewMode.STORYBOARD ? (
-                  <div className="w-full h-full bg-cinema-900">
-                    <StoryboardPanel
+                <Suspense fallback={<LoadingPanel />}>
+                  {viewMode === ViewMode.SCRIPT ? (
+                    <ScriptEditor
                       scene={activeScene}
-                      isGenerating={isImageGenerating}
-                      onDeleteFrame={handleDeleteFrame}
+                      onUpdate={handleScriptUpdate}
+                      onGenerateVisual={handleGenerateVisual}
+                      onSaveProject={handleSaveToFile}
+                      onExportPDF={handleExportPDF}
+                      isFocusMode={isFocusMode}
+                      onToggleFocusMode={() => setIsFocusMode(!isFocusMode)}
+                      onRequireApiKey={checkApiKey}
                     />
-                  </div>
-                ) : (
-                  <ChronologicalMap
-                    scenes={project.scenes}
-                    timelineData={project.timelineAnalysis}
-                    onUpdateTimeline={handleUpdateTimeline}
-                    onNavigateToScene={handleNavigateToScene}
-                    preferredModel={preferredModel}
-                  />
-                )}
+                  ) : viewMode === ViewMode.FULL_SCRIPT ? (
+                    <FullScriptEditor
+                      scenes={project.scenes}
+                      onUpdateScene={(sceneId, content) => {
+                        setProject(prev => prev ? ({
+                          ...prev,
+                          scenes: prev.scenes.map(s => s.id === sceneId ? { ...s, content } : s)
+                        }) : null);
+                      }}
+                      onSaveProject={handleSaveToFile}
+                      onExportPDF={handleExportPDF}
+                      onRequireApiKey={checkApiKey}
+                    />
+                  ) : viewMode === ViewMode.STORYBOARD ? (
+                    <div className="w-full h-full bg-cinema-900">
+                      <StoryboardPanel
+                        scene={activeScene}
+                        isGenerating={isImageGenerating}
+                        onDeleteFrame={handleDeleteFrame}
+                      />
+                    </div>
+                  ) : (
+                    <ChronologicalMap
+                      scenes={project.scenes}
+                      timelineData={project.timelineAnalysis}
+                      onUpdateTimeline={handleUpdateTimeline}
+                      onNavigateToScene={handleNavigateToScene}
+                      preferredModel={preferredModel}
+                    />
+                  )}
+                </Suspense>
               </div>
             ) : (
               <div className="flex-1 rounded-2xl border border-white/5 bg-white/5 backdrop-blur-md flex items-center justify-center text-white/30 uppercase tracking-widest text-xs">
@@ -904,15 +926,17 @@ const App: React.FC = () => {
           {isOracleOpen && !isFocusMode && (
             <div className="w-96 flex-shrink-0 animate-scale-in h-full">
               <div className="h-full rounded-2xl overflow-hidden shadow-2xl border border-white/5 bg-black/20 backdrop-blur-xl">
-                <OracleChat
-                  messages={messages}
-                  onSendMessage={handleSendMessage}
-                  isProcessing={isChatProcessing}
-                  onClose={() => setIsOracleOpen(false)}
-                  currentModel={preferredModel}
-                  onModelChange={setPreferredModel}
-                  personaName={project?.directorPersona || 'Co-Director'}
-                />
+                <Suspense fallback={<LoadingPanel />}>
+                  <OracleChat
+                    messages={messages}
+                    onSendMessage={handleSendMessage}
+                    isProcessing={isChatProcessing}
+                    onClose={() => setIsOracleOpen(false)}
+                    currentModel={preferredModel}
+                    onModelChange={setPreferredModel}
+                    personaName={project?.directorPersona || 'Co-Director'}
+                  />
+                </Suspense>
               </div>
             </div>
           )}
@@ -921,12 +945,14 @@ const App: React.FC = () => {
         {/* Bottom Timeline */}
         {!isFocusMode && (
           <div className="h-32 flex-shrink-0 z-20 relative animate-slide-up">
-            <Timeline
-              scenes={project?.scenes || []}
-              activeSceneId={activeSceneId}
-              onSelectScene={setActiveSceneId}
-              onReorder={handleReorderScenes}
-            />
+            <Suspense fallback={<LoadingPanel />}>
+              <Timeline
+                scenes={project?.scenes || []}
+                activeSceneId={activeSceneId}
+                onSelectScene={setActiveSceneId}
+                onReorder={handleReorderScenes}
+              />
+            </Suspense>
           </div>
         )}
 

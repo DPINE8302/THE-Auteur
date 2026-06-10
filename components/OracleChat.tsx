@@ -136,9 +136,21 @@ export const OracleChat: React.FC<OracleChatProps> = ({
             </div>
           </div>
         </div>
-        <button onClick={onClose} className="text-white/40 hover:text-white p-2 rounded transition">
-          <ChevronRight size={18} />
-        </button>
+        <div className="flex items-center gap-2">
+          <select
+            value={currentModel}
+            onChange={(event) => onModelChange(event.target.value)}
+            className="max-w-28 bg-black/40 border border-white/10 rounded-md px-2 py-1 text-[9px] text-white/50 focus:outline-none focus:border-cinema-red/60 hover:text-white transition"
+            title="Oracle model"
+          >
+            <option value="gemini-3.5-flash">3.5 Flash</option>
+            <option value="gemini-3.1-pro-preview">3.1 Pro</option>
+            <option value="gemini-3.1-flash-lite">3.1 Lite</option>
+          </select>
+          <button onClick={onClose} className="text-white/40 hover:text-white p-2 rounded transition">
+            <ChevronRight size={18} />
+          </button>
+        </div>
       </div>
 
       {/* Messages */}
